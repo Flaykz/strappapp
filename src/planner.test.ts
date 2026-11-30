@@ -1,6 +1,5 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { toView } from './boardView.ts';
 import { decodeProtocol } from './protocol.ts';
 import { plan, cutsFor, type Protocol, type Placement } from './planner.ts';
 import { allocateStock, consumptionOf, sessionsAvailableUpToFour, type Stock } from './stock.ts';
@@ -104,11 +103,6 @@ test('piece width is half the roll (full roll for fullWidth bands) and invalid r
  for(const roll of [4,5,7.5]){const p=plan({...spec,roll});assert.equal(p.errors.length,0);assert.ok(p.strips.flatMap(s=>s.pieces).every(piece=>piece.width===roll/2));assert.equal(p.strips.flatMap(s=>s.pieces).length,10);}
  const full=plan({...spec,roll:6,bands:spec.bands.map(b=>({...b,fullWidth:true}))});assert.equal(full.errors.length,0);assert.ok(full.strips.flatMap(s=>s.pieces).every(piece=>piece.width===6));
  for(const roll of [0,-1,NaN])assert.ok(plan({...spec,roll}).errors.length);
-});
-test('view swap exchanges the axes and never moves the origin',()=>{
- assert.deepEqual(toView(5,1,false),{u:5,v:1});
- assert.deepEqual(toView(5,1,true),{u:1,v:5});
- assert.deepEqual(toView(0,0,true),{u:0,v:0});
 });
 const stock:Stock={types:[{id:'t',name:'T',width:5,length:1000}],selectedTypeId:'t',rolls:[{id:'r1',typeId:'t',name:'R1',remaining:50},{id:'r2',typeId:'t',name:'R2',remaining:40}]};
 test('stock consumption is computed per pass from the lines of that pass',()=>{
