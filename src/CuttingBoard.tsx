@@ -23,7 +23,7 @@ export function CuttingBoard({children,page,total,rotateLabel,onRotate,pieces,to
   return()=>document.removeEventListener('fullscreenchange',changed);
  },[]);
  useEffect(()=>{
-  if(matchMedia('(max-width: 800px)').matches)setExpanded(true);
+  if(typeof matchMedia!=='undefined'&&matchMedia('(max-width: 800px)').matches)setExpanded(true);
  },[]);
  useEffect(()=>{
   if(!expanded)return;
@@ -33,8 +33,10 @@ export function CuttingBoard({children,page,total,rotateLabel,onRotate,pieces,to
    if(event.key==='Escape'){event.preventDefault();void close();}
    if(event.key==='Tab'){
     const controls=panel.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)');
-    if(!controls?.length)return;
-    const first=controls[0],last=controls[controls.length-1];
+    // Skip buttons hidden by CSS: they can never hold focus.
+    const visible=Array.from(controls??[]).filter(b=>b.getClientRects().length>0);
+    if(!visible.length)return;
+    const first=visible[0],last=visible[visible.length-1];
     if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
     else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
    }
@@ -42,8 +44,16 @@ export function CuttingBoard({children,page,total,rotateLabel,onRotate,pieces,to
   document.addEventListener('keydown',keydown);
   return()=>{document.body.style.overflow=overflow;document.removeEventListener('keydown',keydown);};
  },[expanded]);
+ const passes=useRef<HTMLSpanElement>(null);
+ useEffect(()=>{
+  const list=passes.current;
+  if(!list||list.scrollWidth<=list.clientWidth)return;
+  list.querySelector<HTMLElement>('.is-current')?.scrollIntoView({inline:'center',block:'nearest'});
+ },[page,expanded]);
+ const wakeLabel=keepAwake?(wake.active?'Écran allumé : activé':'Écran allumé : en attente'):'Écran allumé : désactivé';
+ const toggleLabel=expanded?'Quitter le plein écran':'Plein écran';
  return <div ref={panel} class={`cutting-board-panel ${expanded?'is-expanded':''}`} role={expanded?'dialog':undefined} aria-modal={expanded?true:undefined} aria-label={`Plan de découpe, passage ${page} sur ${total}`}>
-  <div class="board-toolbar"><div class="board-pagination" aria-label="Navigation entre les passages"><button class="board-arrow" disabled={page<=1} onClick={onPrevious} aria-label="Passage précédent">←</button><strong aria-live="polite" aria-atomic="true"><span>Passage</span>{page} / {total}</strong><button class="board-arrow" disabled={page>=total} onClick={onNext} aria-label="Passage suivant">→</button>{total>1&&<span class="board-passes">{recorded.map((done,i)=><button class={`board-pass ${i+1===page?"is-current":""}`} aria-current={i+1===page?"step":undefined} onClick={()=>onSelect(i)} aria-label={`Passage ${i+1}${done?", consommation enregistrée":""}`}>{i+1}{done&&<span aria-hidden="true"> ✓</span>}</button>)}</span>}</div><div class="board-view-controls"><button onClick={onRotate}>↻ {rotateLabel}</button>{wake.supported&&<button class="board-wake" aria-pressed={keepAwake} onClick={()=>setKeepAwake(v=>!v)}>{keepAwake?(wake.active?'☀ Écran allumé : activé':'☀ Écran allumé : en attente'):'☾ Écran allumé : désactivé'}</button>}<button ref={toggle} aria-expanded={expanded} onClick={()=>void(expanded?close():open())}>{expanded?'✕ Quitter le plein écran':'⛶ Plein écran'}</button></div></div>
+  <div class="board-toolbar"><div class="board-pagination" aria-label="Navigation entre les passages"><button class="board-arrow" disabled={page<=1} onClick={onPrevious} aria-label="Passage précédent">←</button><strong aria-live="polite" aria-atomic="true"><span>Passage</span>{page} / {total}</strong><button class="board-arrow" disabled={page>=total} onClick={onNext} aria-label="Passage suivant">→</button>{total>1&&<span class="board-passes" ref={passes}>{recorded.map((done,i)=><button class={`board-pass ${i+1===page?"is-current":""}`} aria-current={i+1===page?"step":undefined} onClick={()=>onSelect(i)} aria-label={`Passage ${i+1}${done?", consommation enregistrée":""}`}>{i+1}{done&&<span aria-hidden="true"> ✓</span>}</button>)}</span>}{total>1&&<span class="board-badge" title={`Plan partiel : ${pieces} / ${totalPieces} bandes`}>{remaining>0?<>+{remaining}<span class="badge-word"> bande{remaining>1?'s':''}</span></>:<><span class="badge-word">+ précédents</span><span class="badge-abbr">+ préc.</span></>}</span>}</div><div class="board-view-controls"><button class="board-rotate" onClick={onRotate}>↻ {rotateLabel}</button>{wake.supported&&<button class={`board-wake ${keepAwake&&wake.active?'is-active':''}`} aria-pressed={keepAwake} aria-label="Écran allumé" title={wakeLabel} onClick={()=>setKeepAwake(v=>!v)}><span aria-hidden="true">{keepAwake?'☀':'☾'}</span><span class="btn-label"> {wakeLabel}</span></button>}<button ref={toggle} aria-expanded={expanded} aria-label={toggleLabel} title={toggleLabel} onClick={()=>void(expanded?close():open())}><span aria-hidden="true">{expanded?'✕':'⛶'}</span><span class="btn-label"> {toggleLabel}</span></button></div></div>
   {total>1&&<div class="board-partial"><strong>Plan partiel : {pieces} / {totalPieces} bandes</strong><span>{remaining>0?`${remaining} bandes sur les passages suivants.`:'Dernier passage : les plans précédents sont aussi à réaliser.'}</span></div>}
   {passPanel}
   <div class="board">{children}</div>

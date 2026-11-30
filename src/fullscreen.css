@@ -4,3 +4,31 @@
 
 .board-toolbar{flex-wrap:wrap}.board-toolbar .board-pagination{display:flex;align-items:center;gap:16px}.board-pagination strong{display:flex;flex-direction:column;align-items:center;min-width:80px;font-size:24px;color:#294637;font-variant-numeric:tabular-nums}.board-pagination strong span{font-size:11px;text-transform:uppercase;letter-spacing:1px}.board-toolbar .board-arrow{min-width:52px;min-height:48px;padding:4px 12px;font-size:30px;line-height:1;background:#176b58;color:white;border-color:#176b58}.board-toolbar .board-arrow:hover:not(:disabled){background:#105542}.board-toolbar .board-arrow:disabled{opacity:.25}.board-view-controls{flex-wrap:wrap}.cut-instructions-title{margin:32px 0 20px}.cutting-board-panel{scroll-margin-top:20px}@media(max-width:500px){.board-toolbar .board-pagination{gap:10px}.board-pagination strong{font-size:22px}.board-toolbar .board-arrow{min-width:48px;min-height:44px}.board-view-controls{margin-left:auto}}
 .board-wake[aria-pressed="false"]{opacity:.7}
+
+.board-badge,.stock-short,.badge-abbr{display:none}.board-wake.is-active{background:#e3f1e6;border-color:#176b58;color:#176b58}
+
+/* Phone: the plan takes the whole panel; only pass navigation, wake lock, exit and the record button remain. */
+@media(max-width:800px){
+.cutting-board-panel.is-expanded{padding:4px;padding-top:max(4px,env(safe-area-inset-top));padding-bottom:max(4px,env(safe-area-inset-bottom));padding-left:max(4px,env(safe-area-inset-left));padding-right:max(4px,env(safe-area-inset-right))}
+.cutting-board-panel.is-expanded .board-toolbar{order:0;flex-wrap:nowrap;gap:6px;margin-bottom:4px;min-height:48px}
+.cutting-board-panel.is-expanded .board-pagination{flex:1;min-width:0;gap:6px}
+.cutting-board-panel.is-expanded .board-pagination strong{flex-direction:row;min-width:0;font-size:16px;white-space:nowrap;flex-shrink:0}
+.cutting-board-panel.is-expanded .board-pagination strong span,.cutting-board-panel.is-expanded .board-rotate,.cutting-board-panel.is-expanded .btn-label,.cutting-board-panel.is-expanded .board-partial,.cutting-board-panel.is-expanded .board-fullscreen-hint,.cutting-board-panel.is-expanded .stock-allocation,.cutting-board-panel.is-expanded .pass-stock .hint:not(.stock-reason),.cutting-board-panel.is-expanded .stock-long,.cutting-board-panel.is-expanded .stock-stale{display:none}
+.cutting-board-panel.is-expanded .board-toolbar .board-arrow{min-width:36px;min-height:40px;padding:2px 6px;font-size:22px;flex-shrink:0}
+.cutting-board-panel.is-expanded .board-passes{display:flex;gap:4px;flex-wrap:nowrap;overflow-x:auto;min-width:68px;flex:0 1 auto;scrollbar-width:none}
+.cutting-board-panel.is-expanded .board-toolbar .board-pass{min-width:30px;min-height:30px;padding:2px 4px;font-size:12px;flex-shrink:0}
+.cutting-board-panel.is-expanded .board-badge{display:inline-block;flex-shrink:0;padding:3px 8px;border-radius:999px;background:#fff0da;color:#78511f;font-size:12px;white-space:nowrap}
+.cutting-board-panel.is-expanded .board-view-controls{flex-wrap:nowrap;margin-left:0;gap:6px;flex-shrink:0}
+.cutting-board-panel.is-expanded .board-view-controls button{min-width:40px;min-height:40px;padding:2px 8px;font-size:18px}
+.cutting-board-panel.is-expanded .board{order:1}
+.cutting-board-panel.is-expanded .pass-stock{order:2;margin:4px 0 0;min-height:48px;display:flex;flex-direction:column;justify-content:center}
+.cutting-board-panel.is-expanded .pass-stock p{margin:2px 0;font-size:13px;text-align:center}
+.cutting-board-panel.is-expanded .stock-short{display:inline}
+.cutting-board-panel.is-expanded .record-consumption{width:100%;margin:0;min-height:48px;padding:6px 12px}
+.cutting-board-panel.is-expanded .pass-recorded{flex-wrap:wrap;flex-direction:row;align-items:center;justify-content:space-between;gap:8px}
+.cutting-board-panel.is-expanded .pass-recorded .stock-confirmed{margin:0;text-align:left}
+.cutting-board-panel.is-expanded .pass-recorded-actions{flex-direction:row;margin:0;flex-wrap:nowrap}
+.cutting-board-panel.is-expanded .pass-recorded-actions button{width:auto;min-height:40px}
+}
+@media(max-width:430px){.cutting-board-panel.is-expanded .badge-word{display:none}.cutting-board-panel.is-expanded .badge-abbr{display:inline}}
+@media(max-width:360px){.cutting-board-panel.is-expanded .board-toolbar,.cutting-board-panel.is-expanded .board-pagination,.cutting-board-panel.is-expanded .board-view-controls{gap:3px}.cutting-board-panel.is-expanded .board-toolbar .board-arrow{min-width:30px;padding:2px 3px;font-size:17px}.cutting-board-panel.is-expanded .board-pagination strong{font-size:14px}.cutting-board-panel.is-expanded .board-badge{padding:2px 5px;font-size:11px}.cutting-board-panel.is-expanded .board-view-controls button{min-width:34px;padding:2px 5px}}

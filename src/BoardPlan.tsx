@@ -1,5 +1,6 @@
 import { cutsFor, type Placement } from './planner';
 import { toView } from './boardView';
+import { useMediaQuery } from './useMediaQuery';
 
 export const colors=['#b9dccc','#f5d59b','#c5d5ed','#e6c4d8','#d5d9a4','#c1dfe5'];
 const fmt=(n:number)=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(n);
@@ -29,7 +30,10 @@ function WorkGrid({width,height,fs}:{width:number;height:number;fs:number}){
 export function BoardPlan({page,pageIndex,roll,boardLength,boardWidth,swapped}:{page:Placement[];pageIndex:number;roll:number;boardLength:number;boardWidth:number;swapped:boolean}){
  const viewW=swapped?boardWidth:boardLength,viewH=swapped?boardLength:boardWidth;
  const fs=Math.max(0.7,Math.max(viewW,viewH)/50);
- const marginTop=swapped?fs:fs*3.6,marginLeft=swapped?fs*5.2:fs;
+ const phone=useMediaQuery('(max-width: 800px)');
+ // On a phone every pixel counts: tighter margins, but centred cotes at the ruler ends still need ~0.8·fs.
+ const edge=phone?fs*0.8:fs;
+ const marginTop=swapped?edge:fs*3.6,marginLeft=swapped?fs*(phone?4.9:5.2):edge;
  const cuts=cutsFor(page,roll);
  // Vertical-in-plan cuts (axis V) measure x; every ruler position is listed once on the X scale.
  const xValues=cuts.filter(c=>c.axis==='V').map(c=>c.fixed);
@@ -45,7 +49,7 @@ export function BoardPlan({page,pageIndex,roll,boardLength,boardWidth,swapped}:{
    ?<g><line x1={u} y1={-fs*1.6} x2={u} y2={0} stroke={color} stroke-width={fs*0.06}/><text x={u} y={-fs*2.1} text-anchor="middle" font-size={fs*0.85} font-weight="700" fill={color}>{fmt(value)}</text></g>
    :<g><line x1={-fs*2.4} y1={v} x2={0} y2={v} stroke={color} stroke-width={fs*0.06}/><text x={-fs*2.6} y={v} text-anchor="end" dominant-baseline="central" font-size={fs*0.85} font-weight="700" fill={color}>{fmt(value)}</text></g>;
  };
- return <svg viewBox={`${-marginLeft} ${-marginTop} ${viewW+marginLeft+fs} ${viewH+marginTop+fs}`} role="img" aria-label={`Plan de découpe, passage ${pageIndex+1}`}>
+ return <svg viewBox={`${-marginLeft} ${-marginTop} ${viewW+marginLeft+edge} ${viewH+marginTop+edge}`} role="img" aria-label={`Plan de découpe, passage ${pageIndex+1}`}>
   <rect width={viewW} height={viewH} fill="#edf1ec" stroke="#becac0" stroke-width={fs*0.08}/>
   <WorkGrid width={viewW} height={viewH} fs={fs}/>
   {swapped?<Ruler size={viewH} top={false} fs={fs}/>:<Ruler size={viewW} top fs={fs}/>} 
@@ -53,9 +57,13 @@ export function BoardPlan({page,pageIndex,roll,boardLength,boardWidth,swapped}:{
    <rect {...rect(x,y,strip.length,roll)} fill="#e3e0d8" stroke="#74867b" stroke-width={fs*0.06}/>
    {strip.segments.map(seg=>seg.pieces.map((piece,lane)=>{
     const r=rect(x+seg.x,y+lane*piece.width,seg.length,piece.width);
-    const text=`${piece.name} · ${piece.side}${piece.fullWidth?' · entière':''}`,room=Math.min(r.width-fs*0.3,r.height);
-    const size=Math.min(fs*0.8,r.height*0.5,(Math.max(r.width,r.height)-fs*0.4)/(text.length*0.58));
-    return <g><rect {...r} fill={colors[piece.index%colors.length]} stroke="white" stroke-width={fs*0.08}/>{room>0&&size>=fs*0.3&&<text x={r.x+r.width/2} y={r.y+r.height/2} text-anchor="middle" dominant-baseline="central" font-size={size} fill="#243b30">{text}</text>}</g>;
+    const full=`${piece.name} · ${piece.side}${piece.fullWidth?' · entière':''}`;
+    // Swapped: strips run vertically, so the label is written along the strip (rotated -90°) and can be much larger.
+    const along=swapped?r.height:Math.max(r.width,r.height),across=swapped?r.width:r.height;
+    const fit=(text:string)=>Math.min(swapped?across*0.55:fs*0.8,across*0.5,(along-fs*0.4)/(text.length*0.58));
+    const text=swapped&&fit(full)<fs*0.5?piece.name:full,size=fit(text);
+    const cx=r.x+r.width/2,cy=r.y+r.height/2;
+    return <g><rect {...r} fill={colors[piece.index%colors.length]} stroke="white" stroke-width={fs*0.08}/>{Math.min(r.width-fs*0.3,r.height)>0&&size>=fs*0.3&&<text x={cx} y={cy} transform={swapped?`rotate(-90 ${cx} ${cy})`:undefined} text-anchor="middle" dominant-baseline="central" font-size={size} fill="#243b30">{text}</text>}</g>;
    }))}
   </g>)}
   {cuts.map(cut=>{const horizontal=cut.axis==='H';const a=pt(horizontal?cut.from:cut.fixed,horizontal?cut.fixed:cut.from),b=pt(horizontal?cut.to:cut.fixed,horizontal?cut.fixed:cut.to);return <line x1={a.u} y1={a.v} x2={b.u} y2={b.v} stroke={accent} stroke-width={fs*0.09} stroke-dasharray={`${fs*0.35} ${fs*0.2}`}/>;})}
