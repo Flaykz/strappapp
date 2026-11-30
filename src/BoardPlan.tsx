@@ -35,6 +35,7 @@ export function BoardPlan({page,pageIndex,roll,boardLength,boardWidth,swapped}:{
  const cuts=cutsFor(page,roll);
  // Vertical-in-plan cuts (axis V) measure x; every ruler position is listed once on the X scale.
  const xValues=cuts.filter(c=>c.axis==='V').map(c=>c.fixed);
+ const starts=page.filter(pl=>pl.x>0).map(pl=>pl.x);
  const distinct=(values:number[])=>values.filter((v,i)=>values.findIndex(w=>near(v,w))===i);
  const rect=(x:number,y:number,w:number,h:number)=>({x,y,width:w,height:h});
  const edgeCote=(value:number,color:string)=><g><line x1={value} y1={-fs*1.6} x2={value} y2={0} stroke={color} stroke-width={fs*0.06}/><text x={value} y={-fs*2.1} text-anchor="middle" font-size={fs*0.85} font-weight="700" fill={color}>{fmt(value)}</text></g>;
@@ -61,6 +62,15 @@ export function BoardPlan({page,pageIndex,roll,boardLength,boardWidth,swapped}:{
   </g>)}
   {cuts.map(cut=>{const horizontal=cut.axis==='H';return <line x1={horizontal?cut.from:cut.fixed} y1={horizontal?cut.fixed:cut.from} x2={horizontal?cut.to:cut.fixed} y2={horizontal?cut.fixed:cut.to} stroke={accent} stroke-width={fs*0.09} stroke-dasharray={`${fs*0.35} ${fs*0.2}`}/>;})}
   {distinct(xValues).map(v=>edgeCote(v,accent))}
+  {/* Shifted line: a solid start mark across the line and its start x on the ruler, in the ruler colour (cuts are in the accent colour). */}
+  {page.filter(pl=>pl.x>0).map(({x,y})=><line x1={x} y1={y} x2={x} y2={y+roll} stroke="#243b30" stroke-width={fs*0.12}/>)}
+  {distinct(starts).filter(v=>!xValues.some(w=>near(v,w))).map(v=>{
+   // Too close to a cut cote (the texts would overlap on the ruler): the start x is written at the line level, beside its start mark.
+   const width=(value:number)=>fmt(value).length*fs*0.85*0.6+fs*0.5;
+   if(!xValues.some(w=>Math.abs(w-v)<width(Math.max(v,w))))return edgeCote(v,'#243b30');
+   const line=page.find(pl=>pl.x===v)!,room=v>=width(v);
+   return <text x={room?v-fs*0.3:v+fs*0.3} y={line.y+roll/2} text-anchor={room?'end':'start'} dominant-baseline="central" font-size={fs*0.85} font-weight="700" fill="#243b30" stroke="#edf1ec" stroke-width={fs*0.25} paint-order="stroke">{fmt(v)}</text>;
+  })}
   </g>
  </svg>;
 }

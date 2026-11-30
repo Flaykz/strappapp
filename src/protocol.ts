@@ -23,5 +23,5 @@ export function decodeProtocol(value: unknown): { protocol: Protocol; migrated: 
   if(new Set(bands.map(b=>b.id)).size!==bands.length)return null;
   const mixedQuantities=new Set(quantities).size>1;
   const previousSessions=oldQuantity?(mixedQuantities?1:quantities[0]??1):p.sessions as number;
-  return {protocol:{roll:p.roll as number,boardLength:p.boardLength as number,boardWidth:p.boardWidth as number,sessions:1,bands},migrated:oldQuantity||previousSessions!==1,mixedQuantities};
+  return {protocol:{roll:p.roll as number,boardLength:p.boardLength as number,boardWidth:p.boardWidth as number,sessions:1,alignCuts:p.alignCuts!==false,bands},migrated:oldQuantity||previousSessions!==1,mixedQuantities};
 }

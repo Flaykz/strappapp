@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { decodeProtocol } from './protocol.ts';
 import { plan, cutsFor, type Protocol, type Placement } from './planner.ts';
 import { allocateStock, consumptionOf, sessionsAvailableUpToFour, type Stock } from './stock.ts';
-const example:Protocol={sessions:1,roll:5,boardLength:43,boardWidth:23,bands:[5,7,9].map((length,i)=>({id:String(i),name:`A${i+1}`,length,side:'both'}))};
+const example:Protocol={sessions:1,roll:5,boardLength:43,boardWidth:23,alignCuts:true,bands:[5,7,9].map((length,i)=>({id:String(i),name:`A${i+1}`,length,side:'both'}))};
 test('current and legacy protocols preserve bands with a single global width',()=>{
  assert.deepEqual(decodeProtocol(JSON.parse(JSON.stringify(example)))?.protocol,example);
  const {sessions,...legacy}=example;
@@ -39,9 +39,9 @@ test('saved session counts and legacy quantities are migrated to one session',()
  assert.equal(decodeProtocol({...example,sessions:3})?.protocol.sessions,1);
 });
 const ids=(strip:Placement['strip'])=>strip.segments.map(seg=>seg.pieces.map(piece=>`${piece.name}${piece.side}`));
-const spec:Protocol={sessions:1,roll:5,boardLength:45,boardWidth:23,bands:[20,15,8,25,12].map((length,i)=>({id:String(i+1),name:String(i+1),length,side:'both'}))};
+const spec:Protocol={sessions:1,roll:5,boardLength:45,boardWidth:23,alignCuts:true,bands:[20,15,8,25,12].map((length,i)=>({id:String(i+1),name:String(i+1),length,side:'both'}))};
 test('segments are laid end to end, left to right, then on a new line below',()=>{
- const p=plan(spec);
+ const p=plan({...spec,alignCuts:false});
  assert.deepEqual(p.errors,[]);
  assert.equal(p.pages.length,1);
  assert.equal(p.strips.length,2);
@@ -55,13 +55,19 @@ test('segments are laid end to end, left to right, then on a new line below',()=
  assert.equal(p.total,80);assert.equal(p.waste,0);
 });
 test('cuts: horizontal between lanes, then vertical at segment ends, line by line',()=>{
- const p=plan(spec);
+ const p=plan({...spec,alignCuts:false});
  assert.deepEqual(p.pageCuts[0],[
   {axis:'H',fixed:2.5,from:0,to:43},{axis:'V',fixed:20,from:0,to:5},{axis:'V',fixed:35,from:0,to:5},{axis:'V',fixed:43,from:0,to:5},
   {axis:'H',fixed:8.5,from:0,to:37},{axis:'V',fixed:25,from:6,to:11},{axis:'V',fixed:37,from:6,to:11},
  ]);
  assert.equal(p.cuts,7);
  assert.deepEqual(cutsFor(p.pages[0],5),p.pageCuts[0]);
+});
+test('cuts: aligned, the spec lines shift by 2 so the 35 and 37 cuts merge (7 cuts become 6)',()=>{
+ const p=plan(spec);
+ assert.deepEqual(p.pages[0].map(pl=>pl.x),[2,0]);
+ assert.deepEqual(p.pageCuts[0].filter(c=>c.axis==='V').map(c=>[c.fixed,c.from,c.to]),[[22,0,5],[37,0,11],[45,0,5],[25,6,11]]);
+ assert.equal(p.cuts,6);
 });
 test('cuts: the last stacked band is separated from the roll-width waste',()=>{
  const one=plan({...spec,roll:5,sessions:1,bands:[{id:'a',name:'A',length:5,side:'left'}]});
@@ -180,4 +186,66 @@ test('different lengths are not stacked',()=>{
 test('full width pieces never stack',()=>{
  const f=(id:string)=>({...mk(id,20,'left'),fullWidth:true});
  assert.deepEqual(layout([f('a'),f('b')]),[['A·G'],['B·G']]);
+});
+const lineOf=(lengths:number[],boardLength:number,extra:Partial<Protocol>={}):Protocol=>({sessions:1,roll:4,boardLength,boardWidth:23,alignCuts:true,bands:lengths.map((length,i)=>({id:String(i),name:`B${i}`,length,side:'both' as const})),...extra});
+const verticals=(cuts:ReturnType<typeof cutsFor>)=>cuts.filter(c=>c.axis==='V');
+test('align: lines of 29 and 30 on a 43 plate are shifted so their last cuts merge into one stroke',()=>{
+ const p=lineOf([29,30],43);
+ const aligned=plan(p),flat=plan({...p,alignCuts:false});
+ // Equal gain only with (1,0) (the other way round does not fit); the smallest offsets win.
+ assert.deepEqual(aligned.pages[0].map(pl=>pl.x),[1,0]);
+ assert.deepEqual(verticals(aligned.pageCuts[0]),[{axis:'V',fixed:30,from:0,to:9}]);
+ assert.equal(flat.cuts-aligned.cuts,1);
+ assert.deepEqual(aligned.strips.map(s=>s.length),flat.strips.map(s=>s.length));
+ assert.equal(aligned.total,flat.total);
+ const stock:Stock={types:[{id:'t',name:'T',width:4,length:1000}],selectedTypeId:'t',rolls:[{id:'r',typeId:'t',name:'R',remaining:100}]};
+ assert.deepEqual(consumptionOf(aligned.strips,stock),consumptionOf(flat.strips,stock));
+});
+test('align off: every line starts at 0 and nothing coincides',()=>{
+ const p=plan(lineOf([29,30],43,{alignCuts:false}));
+ assert.deepEqual(p.pages[0].map(pl=>pl.x),[0,0]);
+ assert.equal(verticals(p.pageCuts[0]).length,2);
+});
+test('align off: two identical lines still merge their coincident vertical cuts into one stroke each',()=>{
+ const p=plan(lineOf([20,20,20,20],45,{alignCuts:false,boardWidth:9}));
+ assert.deepEqual(p.pages[0].map(pl=>pl.x),[0,0]);
+ assert.equal(p.pages[0].length,2);
+ assert.deepEqual(verticals(p.pageCuts[0]),[{axis:'V',fixed:20,from:0,to:9},{axis:'V',fixed:40,from:0,to:9}]);
+});
+test('align: an inner cut that lines up twice beats lining up the end',()=>{
+ // A ends at 10,20,35; B ends at 11,21,37. Shifting A by 1 aligns two inner cuts; no shift would align nothing and the ends differ.
+ const p=lineOf([10,10,15,11,10,16],43);
+ const aligned=plan(p),flat=plan({...p,alignCuts:false});
+ assert.deepEqual(aligned.pages[0].map(pl=>pl.x),[1,0]);
+ assert.equal(flat.cuts-aligned.cuts,2);
+ assert.deepEqual(verticals(aligned.pageCuts[0]).map(c=>[c.fixed,c.from,c.to]),[[11,0,9],[21,0,9],[36,0,4],[37,5,9]]);
+});
+test('align never changes lines or passes and keeps every line on the board',()=>{
+ const cases=[lineOf([29,30],43),lineOf([10,10,15,11,10,16],43),{...spec},{...spec,sessions:3,boardWidth:12},lineOf([7,9,13,17,19,23,29,31,37],41,{sessions:2,boardWidth:15}),lineOf([3,4,5],10,{sessions:5,boardWidth:9})];
+ for(const p of cases){
+  const a=plan(p),f=plan({...p,alignCuts:false});
+  assert.deepEqual(a.errors,[]);
+  assert.equal(a.pages.length,f.pages.length);
+  assert.deepEqual(a.pages.map(pg=>pg.length),f.pages.map(pg=>pg.length));
+  assert.deepEqual(a.strips.map(s=>s.length),f.strips.map(s=>s.length));
+  assert.equal(a.total,f.total);assert.equal(a.waste,f.waste);
+  assert.ok(a.cuts<=f.cuts);
+  for(const page of a.pages)for(const pl of page){assert.ok(Number.isInteger(pl.x));assert.ok(pl.x>=0);assert.ok(pl.x+pl.strip.length<=p.boardLength);}
+ }
+});
+test('align leaves a lone line at 0 (any two lines can at least share their last cut, so a gain-free pass is a single line)',()=>{
+ assert.deepEqual(plan(lineOf([10,20],43)).pages[0].map(pl=>pl.x),[0]);
+});
+test('cutsFor merges coincident vertical cuts of consecutive lines only',()=>{
+ const strip=(lengths:number[])=>{const piece={key:'k',name:'n',length:1,width:2,side:'G',index:0};let x=0;return {length:lengths.reduce((a,b)=>a+b,0),pieces:[],segments:lengths.map(length=>{const seg={x,length,pieces:[piece]};x+=length;return seg;})};};
+ const page:Placement[]=[{strip:strip([10]),x:0,y:0},{strip:strip([6,4]),x:0,y:5},{strip:strip([10]),x:0,y:10},{strip:strip([7]),x:0,y:15}];
+ const v=cutsFor(page,4).filter(c=>c.axis==='V').map(c=>[c.fixed,c.from,c.to]);
+ assert.deepEqual(v,[[10,0,14],[6,5,9],[7,15,19]]);
+});
+test('legacy protocols without alignCuts get it enabled; an explicit false is kept',()=>{
+ const {alignCuts,...legacy}=example;
+ const d=decodeProtocol(JSON.parse(JSON.stringify(legacy)))!;
+ assert.equal(d.protocol.alignCuts,true);assert.equal(d.migrated,false);
+ assert.equal(decodeProtocol({...legacy,alignCuts:false})!.protocol.alignCuts,false);
+ assert.equal(decodeProtocol({...legacy,alignCuts:'x'})!.protocol.alignCuts,true);
 });

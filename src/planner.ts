@@ -1,5 +1,6 @@
+import { alignOffsets } from './alignment.ts';
 export type Band = { id: string; name: string; length: number; side: 'both' | 'left' | 'right'; fullWidth?: boolean };
-export type Protocol = { bands: Band[]; sessions: number; roll: number; boardLength: number; boardWidth: number };
+export type Protocol = { bands: Band[]; sessions: number; roll: number; boardLength: number; boardWidth: number; alignCuts: boolean };
 export type Piece = { key: string; name: string; length: number; width: number; side: string; index: number; fullWidth?: boolean };
 /** Consecutive pieces of identical length and width, stacked across the roll width. `x` is measured from the start of the line. */
 export type Segment = { x: number; length: number; pieces: Piece[] };
@@ -13,9 +14,11 @@ export type Plan = { errors: string[]; strips: Strip[]; pages: Placement[][]; pa
 const eps = 1e-8;
 export const LINE_GAP = 1;
 
-/** Cuts of one page in reading order: line by line, then horizontal strokes, then vertical cuts left to right. */
+/** Cuts of one page in reading order: line by line, then horizontal strokes, then vertical cuts left to right. A vertical cut shared with the line above is one stroke, listed at its first line. */
 export function cutsFor(page: Placement[], roll: number): Cut[] {
   const cuts: Cut[] = [];
+  // Vertical cuts of the previous line by x: a cut at the same x on this line extends it across the line gap.
+  let previous = new Map<number, Cut>();
   for (const { strip, x, y } of page) {
     const horizontal: Cut[] = [];
     for (const seg of strip.segments) {
@@ -30,7 +33,14 @@ export function cutsFor(page: Placement[], roll: number): Cut[] {
       else merged.push({ ...cut });
     }
     cuts.push(...merged);
-    for (const seg of strip.segments) cuts.push({ axis: 'V', fixed: x + seg.x + seg.length, from: y, to: y + roll });
+    const vertical = new Map<number, Cut>();
+    for (const seg of strip.segments) {
+      const fixed = x + seg.x + seg.length, key = Math.round(fixed * 1e6);
+      const above = previous.get(key);
+      if (above) { above.to = y + roll; vertical.set(key, above); }
+      else { const cut: Cut = { axis: 'V', fixed, from: y, to: y + roll }; cuts.push(cut); vertical.set(key, cut); }
+    }
+    previous = vertical;
   }
   return cuts;
 }
@@ -93,6 +103,8 @@ export function plan(p: Protocol): Plan {
     used += seg.length;
     current.length = used;
   }
+  // Post-processing only: lines, passes and lengths are already decided; each line just slides along the board.
+  if (p.alignCuts) for (const page of pages) alignOffsets(page.map(pl => pl.strip), p.boardLength).forEach((x, i) => { page[i].x = x; });
   const pageCuts = pages.map(page => cutsFor(page, p.roll));
   const cuts = pageCuts.reduce((n,c)=>n+c.length,0);
   const total = strips.reduce((n,s)=>n+s.length,0);
