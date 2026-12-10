@@ -27,7 +27,8 @@
 .cutting-board-panel.is-expanded .record-consumption{width:100%;margin:0;min-height:48px;padding:6px 12px}
 .cutting-board-panel.is-expanded .pass-recorded{flex-wrap:wrap;flex-direction:row;align-items:center;justify-content:space-between;gap:8px}
 .cutting-board-panel.is-expanded .pass-recorded .stock-confirmed{margin:0;text-align:left}
-.cutting-board-panel.is-expanded .pass-recorded-actions{flex-direction:row;margin:0;flex-wrap:nowrap}
+.cutting-board-panel.is-expanded .pass-recorded-actions{flex-direction:row;margin:0;flex-wrap:wrap;justify-content:center}
+.cutting-board-panel.is-expanded .restart-preparation{width:100%;margin:6px 0 0;min-height:40px}
 .cutting-board-panel.is-expanded .pass-recorded-actions button{width:auto;min-height:40px}
 }
 @media(max-width:430px){.cutting-board-panel.is-expanded .badge-word{display:none}.cutting-board-panel.is-expanded .badge-abbr{display:inline}}

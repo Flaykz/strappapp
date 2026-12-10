@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { plan, type Protocol, type Strip } from './planner';
-import { cancelPass, clearPreparation, passRecord, planKey, recordedPasses, recordPass, staleCount } from './preparation';
+import { allPassesRecorded, cancelPass, clearPreparation, passRecord, planKey, recordedCount, recordedPasses, recordPass, staleCount } from './preparation';
 import { consumptionOf, type Stock } from './stock';
 import './passStock.css';
 
@@ -14,7 +14,10 @@ export function PassStock({stock,protocol,pageIndex,strips,onChange}:Props){
  const [confirming,setConfirming]=useState(false);
  const cancelConfirmation=useRef<HTMLButtonElement>(null);
  const key=planKey(protocol);
- const singlePass=plan(protocol).pages.length===1;
+ const total=plan(protocol).pages.length;
+ const singlePass=total===1;
+ const anyRecorded=recordedCount(stock,key)>0;
+ const allRecorded=allPassesRecorded(stock,key,total);
  const stale=staleCount(stock,key);
  const selected=stock.types.find(t=>t.id===stock.selectedTypeId);
  const rolls=stock.rolls.filter(r=>r.typeId===stock.selectedTypeId);
@@ -40,6 +43,10 @@ export function PassStock({stock,protocol,pageIndex,strips,onChange}:Props){
   if(singlePass){setConfirming(true);return;}
   if(confirm(`Enregistrer la consommation du passage ${number} ? À faire une fois ses découpes réalisées.`))commitSave();
  }
+ function restart(){
+  if(!allRecorded&&!confirm('Préparation incomplète : repartir de zéro ? Les passages déjà enregistrés restent décomptés du stock.'))return;
+  setMessage('');onChange(clearPreparation(stock));
+ }
  function undo(){
   if(!confirm(`Annuler l’enregistrement du passage ${number} ? Les longueurs consommées seront rendues aux mêmes rouleaux.`))return;
   const result=cancelPass(stock,key,pageIndex);
@@ -47,7 +54,7 @@ export function PassStock({stock,protocol,pageIndex,strips,onChange}:Props){
   onChange(result.stock);
   setMessage(result.lost.length?`Passage ${number} annulé, mais ${result.lost.length} rouleau${result.lost.length>1?'x ont':' a'} été retiré${result.lost.length>1?'s':''} du stock : ${fmt(result.lost.reduce((n,l)=>n+l.length,0))} cm n’ont pas pu être rendus.`:'');
  }
- if(record)return <div class="pass-stock pass-recorded">{staleNotice}<p class="stock-confirmed" role="status"><span aria-hidden="true">✓ </span><span class="stock-short">Passage {number} enregistré</span><span class="stock-long">Consommation du passage {number} enregistrée : {record.consumed.map(c=>`${stock.rolls.find(r=>r.id===c.rollId)?.name??'rouleau retiré'} −${fmt(c.length)} cm`).join(' · ')}.</span></p>{message&&<p class="stock-warning" role="status">{message}</p>}<div class="pass-recorded-actions"><button onClick={undo} aria-label="Annuler l’enregistrement de ce passage"><span class="stock-short">Annuler</span><span class="stock-long">Annuler l’enregistrement de ce passage</span></button>{singlePass&&<button class="primary" onClick={()=>{setMessage('');onChange(clearPreparation(stock));}}>Nouvelle préparation</button>}</div></div>;
+ if(record)return <div class="pass-stock pass-recorded">{staleNotice}<p class="stock-confirmed" role="status"><span aria-hidden="true">✓ </span><span class="stock-short">Passage {number} enregistré</span><span class="stock-long">Consommation du passage {number} enregistrée : {record.consumed.map(c=>`${stock.rolls.find(r=>r.id===c.rollId)?.name??'rouleau retiré'} −${fmt(c.length)} cm`).join(' · ')}.</span></p>{message&&<p class="stock-warning" role="status">{message}</p>}<div class="pass-recorded-actions"><button onClick={undo} aria-label="Annuler l’enregistrement de ce passage"><span class="stock-short">Annuler</span><span class="stock-long">Annuler l’enregistrement de ce passage</span></button><button class={allRecorded?'primary':''} onClick={restart}>Nouvelle préparation</button></div></div>;
  const allocation=consumptionOf(strips,stock);
  return <><div class="pass-stock">{staleNotice}
   <div class="stock-allocation">{allocation.assignments.map((a,i)=><p>Ligne {i+1} · {fmt(a.strip.length)} cm : <strong>{a.rollName??'aucun rouleau assez long'}</strong></p>)}</div>
@@ -57,5 +64,6 @@ export function PassStock({stock,protocol,pageIndex,strips,onChange}:Props){
   {allocation.missing.length>0
    ?<p class="stock-warning" role="status">Stock insuffisant pour {allocation.missing.length} ligne(s) de ce passage.<span class="stock-long"> Ajoute un rouleau ou ajuste les restes.</span></p>
    :<button class="primary record-consumption" onClick={save}><span class="stock-short">Enregistrer la consommation</span><span class="stock-long">Enregistrer la consommation de ce passage</span></button>}
+  {anyRecorded&&<button class="restart-preparation" onClick={restart}>Nouvelle préparation</button>}
  </div>{confirming&&<div class="consumption-modal-backdrop" onClick={event=>{if(event.target===event.currentTarget)setConfirming(false);}}><div class="consumption-modal" role="dialog" aria-modal="true" aria-labelledby="consumption-title"><div class="consumption-modal-icon" aria-hidden="true">✓</div><h2 id="consumption-title">Découpe terminée ?</h2><p>Confirme uniquement lorsque toutes les bandes de ce plan ont été découpées.</p><div class="consumption-summary">{allocation.consumed.map(item=><span><strong>{item.rollName}</strong><b>− {fmt(item.length)} cm</b></span>)}</div><div class="consumption-modal-actions"><button ref={cancelConfirmation} onClick={()=>setConfirming(false)}>Pas encore</button><button class="primary" onClick={commitSave}>Confirmer la consommation</button></div></div></div>}</>;
 }

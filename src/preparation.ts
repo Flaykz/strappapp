@@ -33,6 +33,15 @@ export function passRecord(stock: Stock, key: string, index: number): PassRecord
 export function staleCount(stock: Stock, key: string): number {
   return stock.preparation && stock.preparation.key !== key ? Object.keys(stock.preparation.passes).length : 0;
 }
+/** Number of passes of the current plan that are recorded. */
+export function recordedCount(stock: Stock, key: string): number {
+  return Object.keys(recordedPasses(stock, key)).length;
+}
+/** True once every pass of a `total`-pass plan is recorded. */
+export function allPassesRecorded(stock: Stock, key: string, total: number): boolean {
+  return total > 0 && recordedCount(stock, key) >= total;
+}
+/** Forgets the tracking only: the lengths already recorded stay deducted from the rolls (nothing is given back). */
 export function clearPreparation(stock: Stock): Stock {
   const { preparation: _dropped, ...rest } = stock;
   return rest;

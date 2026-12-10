@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { plan, type Protocol } from './planner.ts';
 import type { Stock } from './stock.ts';
-import { cancelPass, clearPreparation, passRecord, planKey, recordPass, staleCount } from './preparation.ts';
+import { allPassesRecorded, cancelPass, clearPreparation, passRecord, planKey, recordedCount, recordPass, staleCount } from './preparation.ts';
 
 // Plaque 43 x 8 : une seule ligne par passage, donc plusieurs passages à longueurs différentes.
 const protocol: Protocol = { sessions: 1, roll: 5, boardLength: 43, boardWidth: 5, bands: [{ id: 'a', name: 'A', length: 10, side: 'both', fullWidth: true }, { id: 'b', name: 'B', length: 20, side: 'both', fullWidth: true }] };
@@ -121,4 +121,25 @@ test('tracking survives a JSON round trip (stock sync) and keeps exact decimals'
   const r = recordPass(s, key, strips, 3, 1) as { ok: true; stock: Stock };
   const back = cancelPass(JSON.parse(JSON.stringify(r.stock)), key, 3)!;
   assert.equal(back.stock.rolls[0].remaining, 100.1);
+});
+
+test('after clearPreparation the same plan can be recorded again, earlier consumption stays deducted', () => {
+  const once = rec(mkStock(1000), 0);
+  const cleared = clearPreparation(once);
+  assert.equal(cleared.rolls[0].remaining, once.rolls[0].remaining, 'nothing is given back');
+  assert.equal(passRecord(cleared, key, 0), undefined);
+  const again = recordPass(cleared, key, pass(0), 0, 500);
+  assert.equal(again.ok, true);
+});
+
+test('allPassesRecorded is true only when every pass of the plan is recorded', () => {
+  const n = p.pages.length;
+  let s = mkStock(10000);
+  assert.equal(allPassesRecorded(s, key, n), false);
+  for (let i = 0; i < n - 1; i++) s = rec(s, i);
+  assert.equal(recordedCount(s, key), n - 1);
+  assert.equal(allPassesRecorded(s, key, n), false);
+  s = rec(s, n - 1);
+  assert.equal(allPassesRecorded(s, key, n), true);
+  assert.equal(allPassesRecorded(clearPreparation(s), key, n), false);
 });
